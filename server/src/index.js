@@ -1,6 +1,9 @@
 import express from "express";
 import cors from "cors";
-import { items, vendors } from "./phase2Data.js";
+
+import purchaseRoutes from "./routes/purchase.route.js";
+import mainRoutes from "./routes/main.route.js";
+
 
 const app = express();
 app.use(cors());
@@ -122,57 +125,15 @@ app.put("/milestones/:id", requireAuth, (req, res) => {
   res.json(updated);
 });
 
-// ==============================
-// Phase 2 endpoints: items/vendors/purchase-lines
-// ==============================
-app.get("/items", requireAuth, (req, res) => {
-  // Keep same response shape used elsewhere: { items: [...] }
-  res.json({ items });
-});
 
-app.get("/vendors", requireAuth, (req, res) => {
-  res.json({ items: vendors });
-});
+// Phase 2 routes (clean architecture)
+app.use("/", requireAuth, mainRoutes);
+app.use("/purchase-lines", requireAuth, purchaseRoutes);
 
-let purchaseLines = [];
-let nextPurchaseLineId = 1;
 
-app.post("/purchase-lines", requireAuth, (req, res) => {
-  const { partNumber, vendorCode, quantity } = req.body || {};
-
-  const qty = Number(quantity);
-  if (!partNumber || !vendorCode || !Number.isFinite(qty) || qty <= 0) {
-    return res
-      .status(400)
-      .json({ message: "partNumber, vendorCode, and a positive quantity are required." });
-  }
-
-  const item = items.find((i) => i.partNumber === partNumber);
-  if (!item) return res.status(400).json({ message: "Invalid partNumber." });
-
-  const vendor = vendors.find((v) => v.vendorCode === vendorCode);
-  if (!vendor) return res.status(400).json({ message: "Invalid vendorCode." });
-
-  // Critical rule: METAL items must be purchased from QC vendors only
-  if (item.material === "METAL" && vendor.province !== "QC") {
-    return res.status(400).json({ message: "Metal items can only be purchased from Quebec vendors." });
-  }
-
-  const line = { id: nextPurchaseLineId++, partNumber, vendorCode, quantity: qty };
-  purchaseLines.push(line);
-
-  return res.status(201).json(line);
-});
-
-// (Optional) helpful for debugging during interviews
-app.get("/purchase-lines", requireAuth, (req, res) => {
-  res.json({ items: purchaseLines });
-});
-
-// ==============================
-// Start server (keep at the bottom!)
-// ==============================
+// Start server
 const PORT = 3001;
+
 app.listen(PORT, () => {
   console.log(`Mock ERP API running on http://localhost:${PORT}`);
 });
